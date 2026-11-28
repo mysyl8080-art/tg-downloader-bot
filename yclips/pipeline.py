@@ -145,7 +145,7 @@ def main():
     results = []
     for i, (folder, reciter_ar) in enumerate(RECITERS, 1):
         out, dur = render_clip(folder, s, a1, a2, day, i)
-        title = f"سورة {name} ({ar_num(a1)}-{ar_num(a2)}) • {reciter_ar} | قرآن آيات"
+        title = f"مقطع قرآن بصوت القارئ {reciter_ar}"
         desc = (f"سورة {name}، الآيات {ar_num(a1)}-{ar_num(a2)}\n"
                 f"القارئ: {reciter_ar}\n\n"
                 f"قناة قرآن آيات: آيات من القرآن الكريم بتصميم هادئ وراقٍ.\n"
