@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Daily black-screen Quran clips for the قرآن آيات YouTube channel.
 
-One clip per reciter per day, same ayah range across reciters, pure black
-1080x1920 (Shorts) video + reciter audio, ~30s, always ending on a complete
-ayah. Reciters pace differently, so the range is chosen per day to keep the
-fastest reciter >=25s and the slowest <=45s. A shared cursor walks the Quran
-in order so no ayah repeats. State in state.json; renders logged in
-used_log.json; per-day manifest in out/<day>_manifest.json.
+One clip per reciter per day. Each reciter has his OWN cursor walking the
+Quran sequentially, staggered at different surahs, so the 5 daily clips are
+5 different passages and no ayah repeats within a reciter's run (staggering
+keeps reciters apart for years). Pure black 1080x1920 (Shorts) video +
+reciter audio, ~30s, always ending on a complete ayah.
+State in state.json; every clip logged in used_log.json; per-day manifest in
+out/<day>_manifest.json.
 """
 import json
 import os
@@ -29,9 +30,20 @@ RECITERS = [  # MO's order
     ("Abdurrahmaan_As-Sudais_192kbps", "عبد الرحمن السديس"),
 ]
 
+# Staggered starting points (surah, ayah) per reciter folder, used only when
+# state.json has no cursor for that reciter yet. Alafasy continues from the
+# batch-1 shared passage (Fatiha 1-6).
+DEFAULT_CURSORS = {
+    "Alafasy_128kbps": {"surah": 1, "ayah": 7},
+    "Husary_128kbps": {"surah": 19, "ayah": 1},
+    "Minshawy_Murattal_128kbps": {"surah": 36, "ayah": 1},
+    "Saood_ash-Shuraym_128kbps": {"surah": 55, "ayah": 1},
+    "Abdurrahmaan_As-Sudais_192kbps": {"surah": 78, "ayah": 1},
+}
+
 AR = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
-MIN_SLOWEST_OK = 45.0   # no clip may exceed this
-MIN_FASTEST = 25.0      # fastest reciter should reach at least this
+TARGET_MIN = 28.0   # aim for at least this per clip
+MAX_CLIP = 45.0     # never exceed this
 
 
 def ar_num(n):
@@ -79,48 +91,62 @@ def load_state():
     p = os.path.join(BASE, "state.json")
     if os.path.exists(p):
         return json.load(open(p))
-    return {"surah": 1, "ayah": 1}
+    return {"cursors": {}}
 
 
 def save_state(st):
     json.dump(st, open(os.path.join(BASE, "state.json"), "w"))
 
 
-def pick_range():
-    """Choose (surah, a1, a2) balancing all five reciters' durations."""
-    st = load_state()
-    s, a1 = st["surah"], st["ayah"]
-    n_ayahs = IDX[str(s)]["ayahs"]
-    # per-reciter cumulative durations as we extend a2
-    totals = {f: 0.0 for f, _ in RECITERS}
-    a2 = a1 - 1
-    for a in range(a1, n_ayahs + 1):
-        durs = {}
-        for f, _ in RECITERS:
-            durs[f] = ffprobe_dur(fetch_ayah(f, s, a))
-        new_totals = {f: totals[f] + durs[f] for f in totals}
-        if a2 >= a1 and max(new_totals.values()) > MIN_SLOWEST_OK:
-            break  # adding this ayah would make the slowest clip too long
-        totals = new_totals
-        a2 = a
-        if min(totals.values()) >= MIN_FASTEST:
-            break  # fastest reciter reached the floor: stop here
-    if a2 < a1:
-        a2 = a1  # single long ayah (e.g. Ayat al-Kursi) is acceptable
-    return s, a1, a2, totals
+def cursor_for(st, folder):
+    return st.setdefault("cursors", {}).get(folder) or dict(DEFAULT_CURSORS[folder])
 
 
-def advance(s, a2):
+def pick_segments(folder, cur):
+    """Choose [(surah, a1, a2), ...] for one reciter from his cursor.
+    Rolls into the next surah when the tail of the current one is too short,
+    so no ayah is ever stranded."""
+    s, a = cur["surah"], cur["ayah"]
+    segs, total = [], 0.0
+    while total < TARGET_MIN:
+        n_ayahs = IDX[str(s)]["ayahs"]
+        a1 = a
+        a2 = a1 - 1
+        for a in range(a1, n_ayahs + 1):
+            d = ffprobe_dur(fetch_ayah(folder, s, a))
+            if a2 >= a1 and total + d > MAX_CLIP:
+                break
+            total += d
+            a2 = a
+            if total >= TARGET_MIN:
+                break
+        if a2 < a1:
+            a2 = a1  # single long ayah (e.g. Ayat al-Kursi) is acceptable
+            total += ffprobe_dur(fetch_ayah(folder, s, a1))
+        segs.append((s, a1, a2))
+        if a2 < n_ayahs:
+            break
+        s = s + 1 if s < 114 else 1
+        a = 1
+    return segs, total
+
+
+def advance(segs):
+    s, _, a2 = segs[-1]
     n_ayahs = IDX[str(s)]["ayahs"]
     if a2 >= n_ayahs:
         return {"surah": s + 1 if s < 114 else 1, "ayah": 1}
     return {"surah": s, "ayah": a2 + 1}
 
 
-def render_clip(folder, s, a1, a2, day, idx_no):
+def render_clip(folder, segs, day, idx_no):
+    s, a1, _ = segs[0]
+    _, _, a2 = segs[-1]
     work = os.path.join(BASE, "tmp_build", f"{folder}_{s}_{a1}_{a2}")
     os.makedirs(work, exist_ok=True)
-    parts = [fetch_ayah(folder, s, a) for a in range(a1, a2 + 1)]
+    parts = []
+    for ss, aa1, aa2 in segs:
+        parts.extend(fetch_ayah(folder, ss, a) for a in range(aa1, aa2 + 1))
     lst = os.path.join(work, "concat.txt")
     with open(lst, "w") as f:
         for p in parts:
@@ -140,31 +166,42 @@ def render_clip(folder, s, a1, a2, day, idx_no):
 
 def main():
     day = sys.argv[1] if len(sys.argv) > 1 else time.strftime("%Y-%m-%d")
-    s, a1, a2, totals = pick_range()
-    name = IDX[str(s)]["name"]
+    st = load_state()
     results = []
     for i, (folder, reciter_ar) in enumerate(RECITERS, 1):
-        out, dur = render_clip(folder, s, a1, a2, day, i)
+        cur = cursor_for(st, folder)
+        segs, _ = pick_segments(folder, cur)
+        out, dur = render_clip(folder, segs, day, i)
         title = f"مقطع قرآن بصوت القارئ {reciter_ar}"
-        desc = (f"سورة {name}، الآيات {ar_num(a1)}-{ar_num(a2)}\n"
+        range_lines = []
+        for ss, aa1, aa2 in segs:
+            nm = IDX[str(ss)]["name"]
+            if aa1 == aa2:
+                range_lines.append(f"سورة {nm}، الآية {ar_num(aa1)}")
+            else:
+                range_lines.append(f"سورة {nm}، الآيات {ar_num(aa1)}-{ar_num(aa2)}")
+        first_name = IDX[str(segs[0][0])]["name"]
+        desc = ("\n".join(range_lines) + "\n"
                 f"القارئ: {reciter_ar}\n\n"
                 f"قناة قرآن آيات: آيات من القرآن الكريم بتصميم هادئ وراقٍ.\n"
-                f"#قرآن #قرآن_آيات #{name}")
+                f"#قرآن #قرآن_آيات #{first_name}")
         results.append({"reciter": reciter_ar, "folder": folder, "file": out,
                         "duration": round(dur, 1), "title": title, "desc": desc,
-                        "surah": s, "a1": a1, "a2": a2})
-        print(f"OK {reciter_ar}: {os.path.basename(out)} {dur:.1f}s")
+                        "segments": [{"surah": ss, "a1": aa1, "a2": aa2}
+                                     for ss, aa1, aa2 in segs]})
+        st["cursors"][folder] = advance(segs)
+        label = " + ".join(range_lines)
+        print(f"OK {reciter_ar}: {label} -> {os.path.basename(out)} {dur:.1f}s")
     log = os.path.join(BASE, "used_log.json")
     used = json.load(open(log)) if os.path.exists(log) else []
-    used.append({"day": day, "surah": s, "a1": a1, "a2": a2,
-                 "reciters": [r["folder"] for r in results]})
+    used.append({"day": day, "clips": [
+        {"folder": r["folder"], "segments": r["segments"]}
+        for r in results]})
     json.dump(used, open(log, "w"), ensure_ascii=False, indent=1)
-    save_state(advance(s, a2))
+    save_state(st)
     json.dump(results, open(os.path.join(OUT, f"{day}_manifest.json"), "w",
                             encoding="utf-8"), ensure_ascii=False, indent=1)
-    print(f"range: surah {s} ({name}) {a1}-{a2}, reciter totals "
-          + json.dumps({k.split('_')[0]: round(v, 1) for k, v in totals.items()}))
-    print(f"next cursor: {load_state()}")
+    print("next cursors:", json.dumps(load_state()["cursors"]))
 
 
 if __name__ == "__main__":

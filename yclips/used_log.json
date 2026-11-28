@@ -4,6 +4,72 @@
   "surah": 1,
   "a1": 1,
   "a2": 6,
-  "reciters": ["Alafasy_128kbps", "Husary_128kbps", "Minshawy_Murattal_128kbps", "Saood_ash-Shuraym_128kbps", "Abdurrahmaan_As-Sudais_192kbps"]
+  "reciters": [
+   "Alafasy_128kbps",
+   "Husary_128kbps",
+   "Minshawy_Murattal_128kbps",
+   "Saood_ash-Shuraym_128kbps",
+   "Abdurrahmaan_As-Sudais_192kbps"
+  ]
+ },
+ {
+  "day": "2026-11-29",
+  "clips": [
+   {
+    "folder": "Alafasy_128kbps",
+    "segments": [
+     {
+      "surah": 1,
+      "a1": 7,
+      "a2": 7
+     },
+     {
+      "surah": 2,
+      "a1": 1,
+      "a2": 2
+     }
+    ]
+   },
+   {
+    "folder": "Husary_128kbps",
+    "segments": [
+     {
+      "surah": 19,
+      "a1": 1,
+      "a2": 3
+     }
+    ]
+   },
+   {
+    "folder": "Minshawy_Murattal_128kbps",
+    "segments": [
+     {
+      "surah": 36,
+      "a1": 1,
+      "a2": 6
+     }
+    ]
+   },
+   {
+    "folder": "Saood_ash-Shuraym_128kbps",
+    "segments": [
+     {
+      "surah": 55,
+      "a1": 1,
+      "a2": 10
+     }
+    ]
+   },
+   {
+    "folder": "Abdurrahmaan_As-Sudais_192kbps",
+    "segments": [
+     {
+      "surah": 78,
+      "a1": 1,
+      "a2": 10
+     }
+    ]
+   }
+  ]
  }
 ]
