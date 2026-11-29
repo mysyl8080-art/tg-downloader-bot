@@ -110,6 +110,13 @@ def pick_segments(folder, cur):
     segs, total = [], 0.0
     while total < TARGET_MIN:
         n_ayahs = IDX[str(s)]["ayahs"]
+        # skip an opening ayah that alone blows far past the cap (>60s)
+        while a <= n_ayahs and ffprobe_dur(fetch_ayah(folder, s, a)) > 60.0:
+            a += 1
+        if a > n_ayahs:
+            s = s + 1 if s < 114 else 1
+            a = 1
+            continue
         a1 = a
         a2 = a1 - 1
         for a in range(a1, n_ayahs + 1):
@@ -153,7 +160,7 @@ def render_clip(folder, segs, day, idx_no):
             f.write(f"file '{p}'\n")
     audio = os.path.join(work, "audio.m4a")
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst,
-         "-c:a", "aac", "-b:a", "192k", audio])
+         "-vn", "-c:a", "aac", "-b:a", "192k", audio])  # -vn: some mp3s embed cover art
     dur = ffprobe_dur(audio)
     name = f"{day}_{idx_no}_{folder.split('_')[0]}_s{s:03d}_{a1:03d}-{a2:03d}.mp4"
     out = os.path.join(OUT, name)
