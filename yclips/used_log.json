@@ -756,5 +756,60 @@
     ]
    }
   ]
+ },
+ {
+  "day": "2026-12-01",
+  "clips": [
+   {
+    "folder": "Alafasy_128kbps",
+    "segments": [
+     {
+      "surah": 2,
+      "a1": 6,
+      "a2": 8
+     }
+    ]
+   },
+   {
+    "folder": "Husary_128kbps",
+    "segments": [
+     {
+      "surah": 19,
+      "a1": 6,
+      "a2": 7
+     }
+    ]
+   },
+   {
+    "folder": "Minshawy_Murattal_128kbps",
+    "segments": [
+     {
+      "surah": 36,
+      "a1": 10,
+      "a2": 12
+     }
+    ]
+   },
+   {
+    "folder": "Saood_ash-Shuraym_128kbps",
+    "segments": [
+     {
+      "surah": 55,
+      "a1": 17,
+      "a2": 23
+     }
+    ]
+   },
+   {
+    "folder": "Abdurrahmaan_As-Sudais_192kbps",
+    "segments": [
+     {
+      "surah": 78,
+      "a1": 18,
+      "a2": 24
+     }
+    ]
+   }
+  ]
  }
 ]
